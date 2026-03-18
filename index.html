@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>PII Shield — Breach Demo</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,sans-serif;background:#f8f8f6;color:#1a1a18;padding:2rem 1rem}
+  .wrapper{max-width:860px;margin:0 auto}
+  h1{font-size:20px;font-weight:500;margin-bottom:4px;color:#1a1a18}
+  .subtitle{font-size:14px;color:#5f5e5a;margin-bottom:1.5rem}
+  .top-bar{display:flex;gap:8px;margin-bottom:1.5rem;align-items:center;flex-wrap:wrap}
+  .tab-btn{padding:7px 18px;border-radius:8px;border:0.5px solid #c8c6bc;background:transparent;cursor:pointer;font-size:13px;font-weight:500;color:#5f5e5a;transition:all .15s}
+  .tab-btn.active{background:#fcebeb;color:#a32d2d;border-color:#f09595}
+  .tab-btn.active.safe{background:#eaf3de;color:#27500a;border-color:#97c459}
+  .breach-btn{margin-left:auto;padding:7px 18px;border-radius:8px;border:0.5px solid #f09595;background:#fcebeb;cursor:pointer;font-size:13px;font-weight:500;color:#a32d2d;transition:all .2s}
+  .breach-btn:hover{background:#f7c1c1}
+  .breach-btn.triggered{background:#e24b4a;color:#fff;border-color:#e24b4a}
+  .shield-btn{margin-left:auto;padding:7px 18px;border-radius:8px;border:0.5px solid #97c459;background:#eaf3de;cursor:pointer;font-size:13px;font-weight:500;color:#3b6d11;transition:all .2s}
+  .shield-btn:hover{background:#c0dd97}
+  .panel{display:none}
+  .panel.active{display:block}
+  .db-label{font-size:12px;font-weight:500;color:#5f5e5a;margin-bottom:8px;letter-spacing:.04em;text-transform:uppercase}
+  .db-table{width:100%;border-collapse:collapse;font-size:13px;border:0.5px solid #d3d1c7;border-radius:12px;overflow:hidden}
+  .db-table th{background:#f1efe8;padding:9px 12px;text-align:left;font-weight:500;font-size:12px;color:#5f5e5a;border-bottom:0.5px solid #d3d1c7}
+  .db-table td{padding:9px 12px;border-bottom:0.5px solid #d3d1c7;font-family:'Courier New',monospace;font-size:12px;color:#1a1a18;background:#fff}
+  .db-table tr:last-child td{border-bottom:none}
+  .db-table tr.exposed td{background:#fcebeb;color:#a32d2d;transition:background .4s}
+  .db-table tr.safe-row td{background:#eaf3de;color:#27500a}
+  .breach-overlay{display:none;margin-top:1.5rem;padding:1rem 1.25rem;background:#fcebeb;border:0.5px solid #f09595;border-radius:12px}
+  .breach-overlay.show{display:block}
+  .breach-title{font-size:14px;font-weight:500;color:#a32d2d;margin-bottom:8px}
+  .breach-body{font-size:13px;color:#791f1f;line-height:1.6}
+  .breach-body span{font-family:'Courier New',monospace;background:#f7c1c1;padding:1px 5px;border-radius:4px}
+  .shield-overlay{display:none;margin-top:1.5rem;padding:1rem 1.25rem;background:#eaf3de;border:0.5px solid #97c459;border-radius:12px}
+  .shield-overlay.show{display:block}
+  .shield-title{font-size:14px;font-weight:500;color:#3b6d11;margin-bottom:8px}
+  .shield-body{font-size:13px;color:#27500a;line-height:1.6}
+  .shield-body span{font-family:'Courier New',monospace;background:#c0dd97;padding:1px 5px;border-radius:4px;word-break:break-all}
+  .compare-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:1rem}
+  .compare-card{padding:1rem 1.25rem;border-radius:12px;border:0.5px solid #d3d1c7;background:#fff}
+  .compare-card.danger{border-color:#f09595;background:#fcebeb}
+  .compare-card.safe{border-color:#97c459;background:#eaf3de}
+  .compare-card-title{font-size:13px;font-weight:500;margin-bottom:10px}
+  .compare-card.danger .compare-card-title{color:#a32d2d}
+  .compare-card.safe .compare-card-title{color:#3b6d11}
+  .compare-row{display:flex;flex-direction:column;gap:3px;margin-bottom:10px}
+  .compare-row:last-child{margin-bottom:0}
+  .compare-label{font-size:11px;color:#5f5e5a;text-transform:uppercase;letter-spacing:.04em}
+  .compare-val{font-family:'Courier New',monospace;font-size:12px;word-break:break-all}
+  .compare-card.danger .compare-val{color:#791f1f}
+  .compare-card.safe .compare-val{color:#27500a}
+  .step-row{display:flex;gap:10px;align-items:flex-start;margin-bottom:12px}
+  .step-num{width:22px;height:22px;min-width:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:500}
+  .step-num.bad{background:#f7c1c1;color:#a32d2d}
+  .step-num.good{background:#c0dd97;color:#3b6d11}
+  .step-text{font-size:13px;color:#1a1a18;line-height:1.6;padding-top:2px}
+  .step-text b{font-weight:500}
+  .divider{height:0.5px;background:#d3d1c7;margin:1.25rem 0}
+  .section-title{font-size:15px;font-weight:500;color:#1a1a18;margin-bottom:12px}
+  .reset-btn{padding:7px 14px;border-radius:8px;border:0.5px solid #c8c6bc;background:transparent;cursor:pointer;font-size:13px;color:#5f5e5a}
+  .reset-btn:hover{background:#f1efe8}
+  @media(max-width:520px){.compare-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrapper">
+  <h1>PII Shield — Breach Simulator</h1>
+  <p class="subtitle">See what happens when PII is unprotected vs protected by PII Shield</p>
+
+  <div class="top-bar">
+    <button class="tab-btn active" onclick="switchTab('unprotected',this)">Without PII Shield</button>
+    <button class="tab-btn" onclick="switchTab('protected',this)">With PII Shield</button>
+    <button class="tab-btn" onclick="switchTab('compare',this)">Side-by-side</button>
+  </div>
+
+  <!-- PANEL 1: Unprotected -->
+  <div id="panel-unprotected" class="panel active">
+    <p class="db-label">Raw database — all data stored in plaintext</p>
+    <table class="db-table" id="raw-table">
+      <thead>
+        <tr><th>#</th><th>Name</th><th>Email</th><th>Phone</th><th>Aadhaar</th><th>PAN</th></tr>
+      </thead>
+      <tbody>
+        <tr id="r1"><td>1</td><td>Indhujaa S</td><td>indhujaas@gmail.com</td><td>9894266448</td><td>4567 8912 3456</td><td>ABCDE1234F</td></tr>
+        <tr id="r2"><td>2</td><td>Arjun Mehta</td><td>arjun.mehta@yahoo.in</td><td>8801234567</td><td>2345 6789 1234</td><td>PQRST5678K</td></tr>
+        <tr id="r3"><td>3</td><td>Priya Nair</td><td>priya.nair@outlook.com</td><td>9912345678</td><td>9012 3456 7890</td><td>LMNOP9012G</td></tr>
+      </tbody>
+    </table>
+    <div style="margin-top:1.25rem;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <button class="breach-btn" id="breach-btn" onclick="triggerBreach()">Simulate database breach</button>
+      <button class="reset-btn" onclick="resetBreach()">Reset</button>
+    </div>
+    <div class="breach-overlay" id="breach-overlay">
+      <div class="breach-title">Attacker has full access — 3 records dumped instantly</div>
+      <div class="breach-body">
+        No decryption needed. An attacker who gets into this database sees everything immediately:<br><br>
+        <span>indhujaas@gmail.com</span> can be used for phishing attacks.<br>
+        <span>9894266448</span> can be sold to scam call centres.<br>
+        <span>4567 8912 3456</span> enables Aadhaar-based identity fraud.<br>
+        <span>ABCDE1234F</span> can be used to file fake ITR returns.<br><br>
+        The attacker doesn't need any special tools. The data is just... there.
+      </div>
+    </div>
+  </div>
+
+  <!-- PANEL 2: Protected -->
+  <div id="panel-protected" class="panel">
+    <p class="db-label">PII Shield database — only hashes stored, zero raw PII</p>
+    <table class="db-table" id="safe-table">
+      <thead>
+        <tr><th>#</th><th>Name</th><th>Email hash</th><th>Phone hash</th><th>Aadhaar hash</th><th>PAN hash</th></tr>
+      </thead>
+      <tbody>
+        <tr class="safe-row"><td>1</td><td>Indhujaa S</td><td>a3f2e1...9c4b</td><td>d8e3f1...2a7c</td><td>f9c2b4...1e8d</td><td>b7a4e2...3f1c</td></tr>
+        <tr class="safe-row"><td>2</td><td>Arjun Mehta</td><td>c1d4f2...8b3a</td><td>e2f5a3...9d1b</td><td>a4b7c1...6e2f</td><td>d3e6b4...7a9c</td></tr>
+        <tr class="safe-row"><td>3</td><td>Priya Nair</td><td>b8e1d3...4c7f</td><td>f3a2c4...1b8e</td><td>c5d8e2...9f4a</td><td>e1f4a7...2b6d</td></tr>
+      </tbody>
+    </table>
+    <div style="margin-top:1.25rem;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <button class="shield-btn" id="shield-breach-btn" onclick="triggerShieldBreach()">Simulate same breach</button>
+      <button class="reset-btn" onclick="resetShieldBreach()">Reset</button>
+    </div>
+    <div class="shield-overlay" id="shield-overlay">
+      <div class="shield-title">Attacker gets in — but finds nothing usable</div>
+      <div class="shield-body">
+        The attacker dumps the same database. All they see are cryptographic hashes:<br><br>
+        <span>a3f2e1...9c4b</span> — this is not an email. It cannot be reversed.<br>
+        <span>f9c2b4...1e8d</span> — this is not an Aadhaar. It reveals nothing.<br><br>
+        Even with unlimited computing power, you cannot get <b>indhujaas@gmail.com</b> back from its hash. The breach is useless. Zero identity theft. Zero fraud. Zero data leak.
+      </div>
+    </div>
+  </div>
+
+  <!-- PANEL 3: Compare -->
+  <div id="panel-compare" class="panel">
+    <p class="section-title">What happens in a breach — same attacker, same access</p>
+    <div class="compare-grid">
+      <div class="compare-card danger">
+        <div class="compare-card-title">Without PII Shield</div>
+        <div class="compare-row"><div class="compare-label">Email stored as</div><div class="compare-val">indhujaas@gmail.com</div></div>
+        <div class="compare-row"><div class="compare-label">Phone stored as</div><div class="compare-val">9894266448</div></div>
+        <div class="compare-row"><div class="compare-label">Aadhaar stored as</div><div class="compare-val">4567 8912 3456</div></div>
+        <div class="compare-row"><div class="compare-label">PAN stored as</div><div class="compare-val">ABCDE1234F</div></div>
+        <div class="compare-row"><div class="compare-label">After breach</div><div class="compare-val">Attacker reads everything instantly. Identity theft possible immediately.</div></div>
+      </div>
+      <div class="compare-card safe">
+        <div class="compare-card-title">With PII Shield</div>
+        <div class="compare-row"><div class="compare-label">Email stored as</div><div class="compare-val">a3f2e1c9...9c4b</div></div>
+        <div class="compare-row"><div class="compare-label">Phone stored as</div><div class="compare-val">d8e3f1a2...2a7c</div></div>
+        <div class="compare-row"><div class="compare-label">Aadhaar stored as</div><div class="compare-val">f9c2b4d1...1e8d</div></div>
+        <div class="compare-row"><div class="compare-label">PAN stored as</div><div class="compare-val">b7a4e2f3...3f1c</div></div>
+        <div class="compare-row"><div class="compare-label">After breach</div><div class="compare-val">Attacker gets hashes. Cannot reverse them. Breach is completely useless.</div></div>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <p class="section-title">How the attack unfolds</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+      <div>
+        <div style="font-size:12px;font-weight:500;color:#a32d2d;margin-bottom:10px;text-transform:uppercase;letter-spacing:.04em">Without PII Shield</div>
+        <div class="step-row"><div class="step-num bad">1</div><div class="step-text">Attacker breaches the server</div></div>
+        <div class="step-row"><div class="step-num bad">2</div><div class="step-text">Dumps the database — sees <b>raw Aadhaar, email, phone, PAN</b></div></div>
+        <div class="step-row"><div class="step-num bad">3</div><div class="step-text">Sells data on dark web within hours</div></div>
+        <div class="step-row"><div class="step-num bad">4</div><div class="step-text">Victims face phishing, SIM swaps, loan fraud, ITR scams</div></div>
+      </div>
+      <div>
+        <div style="font-size:12px;font-weight:500;color:#3b6d11;margin-bottom:10px;text-transform:uppercase;letter-spacing:.04em">With PII Shield</div>
+        <div class="step-row"><div class="step-num good">1</div><div class="step-text">Attacker breaches the server</div></div>
+        <div class="step-row"><div class="step-num good">2</div><div class="step-text">Dumps the database — sees <b>only cryptographic hashes</b></div></div>
+        <div class="step-row"><div class="step-num good">3</div><div class="step-text">Cannot reverse hashes — no usable data extracted</div></div>
+        <div class="step-row"><div class="step-num good">4</div><div class="step-text">Zero identity theft. Breach causes no real-world harm.</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function switchTab(name, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active','safe'));
+  document.getElementById('panel-' + name).classList.add('active');
+  btn.classList.add('active');
+  if(name === 'protected' || name === 'compare') btn.classList.add('safe');
+}
+function triggerBreach() {
+  document.querySelectorAll('#raw-table tbody tr').forEach(r => r.classList.add('exposed'));
+  document.getElementById('breach-overlay').classList.add('show');
+  var btn = document.getElementById('breach-btn');
+  btn.textContent = 'Breach in progress...';
+  btn.classList.add('triggered');
+}
+function resetBreach() {
+  document.querySelectorAll('#raw-table tbody tr').forEach(r => r.classList.remove('exposed'));
+  document.getElementById('breach-overlay').classList.remove('show');
+  var btn = document.getElementById('breach-btn');
+  btn.textContent = 'Simulate database breach';
+  btn.classList.remove('triggered');
+}
+function triggerShieldBreach() {
+  document.getElementById('shield-overlay').classList.add('show');
+  var btn = document.getElementById('shield-breach-btn');
+  btn.textContent = 'Breach simulated — attacker found nothing';
+}
+function resetShieldBreach() {
+  document.getElementById('shield-overlay').classList.remove('show');
+  var btn = document.getElementById('shield-breach-btn');
+  btn.textContent = 'Simulate same breach';
+}
+</script>
+</body>
+</html>
